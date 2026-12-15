@@ -1,6 +1,24 @@
 import statsmodels.api as sm
 import scipy.stats as stats
 import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+
+plt.rcParams.update({
+    "font.family": "DejaVu Sans",
+    "font.size": 14,
+    "axes.labelsize": 12,
+    "xtick.labelsize": 12,
+    "ytick.labelsize": 12,
+    "axes.linewidth": 0.8,
+    "pdf.fonttype": 42
+})
+
+styles = {
+    "All": ("A. Overall cohort", "#555555"),
+    "Y": ("B. Psychology support group", "#0072B2"),
+    "N": ("C. No psychology support", "#D55E00")
+}
 
 
 def ttest_welch(group_A, group_B):
@@ -73,3 +91,63 @@ def summarise_data(input_data, psychology_name, cols=["month_0", "month_6", "mon
         summary_df.loc[len(summary_df)-1, "psychology"] = psychology_name
 
     return summary_df
+
+
+def plot_z_scores(df, ylabel, filename):
+    """
+    Plot mean z-scores with 95% confidence intervals by psychology group
+    at 0, 6 and 12 months, saving figures as PDF and PNG.
+    """
+    fig, axes = plt.subplots(1, 3, figsize=(10, 4), sharey=True)
+
+    for ax, (group, (label, color)) in zip(axes, styles.items()):
+
+        d = df[
+            (df["psychology"] == group) &
+            (df["type"].isin(["month_0", "month_6", "month_12"]))
+        ].copy()
+
+        d["month"] = d["type"].map({
+            "month_0": 0,
+            "month_6": 6,
+            "month_12": 12
+        })
+        d = d.sort_values("month")
+
+        x = d["month"].to_numpy(dtype=float)
+        y = d["mean"].to_numpy(dtype=float)
+
+        ax.errorbar(
+            x, y,
+            yerr=[
+                y - d["lower_95"].to_numpy(dtype=float),
+                d["upper_95"].to_numpy(dtype=float) - y
+            ],
+            fmt="o-",
+            color=color,
+            linewidth=1.8,
+            markersize=7,
+            markerfacecolor="white",
+            markeredgewidth=1.8,
+            capsize=4,
+            capthick=1.2,
+            elinewidth=1.2
+        )
+
+        ax.set_title(label, loc="left", fontsize=14, pad=14)
+        ax.set_xticks([0, 6, 12])
+        ax.set_xlim(-1, 13)
+        ax.spines[["top", "right"]].set_visible(False)
+        ax.grid(axis="y", color="#EAEAEA", linewidth=0.6)
+        ax.set_axisbelow(True)
+        ax.tick_params(direction="out", length=4, width=0.8)
+
+    axes[0].set_ylabel(ylabel, fontsize=14)
+    fig.supxlabel("Time (months)", fontsize=14, y=0.05)
+    fig.tight_layout(w_pad=2)
+
+    fig.savefig(f"{filename}.pdf", bbox_inches="tight")
+    fig.savefig(f"{filename}.png", dpi=800, bbox_inches="tight")
+
+    plt.show()
+    plt.close(fig)
